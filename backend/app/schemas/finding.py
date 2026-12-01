@@ -3,7 +3,12 @@ from typing import Optional
 
 from pydantic import BaseModel, ConfigDict
 
-from app.models.finding import FindingSeverity
+from app.models.finding import FindingSeverity, RemediationStatus
+
+
+class RemediationUpdateRequest(BaseModel):
+    status: RemediationStatus
+    note: Optional[str] = None
 
 
 class FindingResponse(BaseModel):
@@ -19,4 +24,10 @@ class FindingResponse(BaseModel):
     remediation: Optional[str]
     evidence_id: Optional[int]
     is_mock: bool
+    cvss_vector: Optional[str] = None
+    cvss_score: Optional[float] = None
+    cvss_severity: Optional[str] = None
+    remediation_status: Optional[str] = None
+    remediation_note: Optional[str] = None
+    resolved_at: Optional[datetime] = None
     created_at: datetime

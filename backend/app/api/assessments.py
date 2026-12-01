@@ -1,6 +1,7 @@
 from typing import List
 
-from fastapi import APIRouter, Depends, HTTPException, status
+from fastapi import APIRouter, Depends, HTTPException, Query, Response, status
+from fastapi.responses import HTMLResponse
 from sqlalchemy.orm import Session
 
 from app.adapters.registry import engine_registry
@@ -10,6 +11,11 @@ from app.models.assessment import Assessment, AssessmentStatus
 from app.models.scope import Scope
 from app.models.user import User, UserRole
 from app.schemas.assessment import AssessmentCreate, AssessmentResponse
+from app.services.report_renderer import (
+    PdfRendererUnavailableError,
+    render_html_report,
+    render_pdf_report,
+)
 
 router = APIRouter(prefix="/assessments", tags=["Assessment Management"])
 
@@ -66,3 +72,34 @@ def get_assessment(
     if not assessment:
         raise HTTPException(status_code=404, detail="Assessment not found.")
     return assessment
+
+
+@router.get("/{assessment_id}/report")
+def export_assessment_report(
+    assessment_id: int,
+    format: str = Query(default="html", description="Output format: html or pdf"),
+    db: Session = Depends(get_db),
+    current_user: User = Depends(get_current_user),
+) -> Response:
+    """Render an assessment executive report in sanitized HTML or WeasyPrint PDF."""
+    assessment = db.query(Assessment).filter(Assessment.id == assessment_id).first()
+    if not assessment:
+        raise HTTPException(status_code=404, detail="Assessment not found.")
+
+    fmt = format.strip().lower()
+    if fmt == "html":
+        return HTMLResponse(content=render_html_report(db, assessment_id))
+    if fmt == "pdf":
+        try:
+            pdf_bytes = render_pdf_report(db, assessment_id)
+        except PdfRendererUnavailableError as exc:
+            raise HTTPException(status_code=503, detail=str(exc)) from exc
+        return Response(
+            content=pdf_bytes,
+            media_type="application/pdf",
+            headers={
+                "Content-Disposition": f'attachment; filename="aegisaudit-assessment-{assessment_id}.pdf"'
+            },
+        )
+
+    raise HTTPException(status_code=400, detail="Unsupported format. Expected 'html' or 'pdf'.")

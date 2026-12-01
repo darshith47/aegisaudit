@@ -47,6 +47,15 @@ AegisAudit orchestrates credential auditing workflows against explicitly authori
 - **No Shell Expansion:** Tool commands are built as explicit argument lists (`List[str]`); shell evaluation (`shell=True`) is never used.
 - **Production Secret Barrier:** When `ENVIRONMENT=production`, startup aborts if `JWT_SECRET` is under 32 characters or retains a `CHANGE_ME` placeholder.
 - **Tamper-Evident Evidence:** Raw output is stamped with a SHA-256 digest on completion. *Limitation: SHA-256 proves integrity of stored output, not the legality of the scan — authorization is enforced by the Scope Engine before execution.*
+- **Verifiable Integrity:** Evidence integrity is independently verifiable: `python -m app.cli.verify <finding_id>`.
+- **Scope Exclusion:** Responder is deliberately excluded — network poisoning contradicts the scope-enforcement guarantee.
+
+### Reporting & Evidence
+
+- **Integrity Verification CLI:** `python -m app.cli.verify <finding_id>` re-hashes stored evidence (`OK`, `MISMATCH` exit `2`, `NOT_FOUND` exit `1`).
+- **CVSS v3 Classification:** `compute_from_vector()` computes optional `cvss_score` and `cvss_severity`, filterable via `GET /api/v1/findings/?severity=critical,high`.
+- **Sanitized HTML & PDF Export:** `GET /api/v1/assessments/{id}/report?format=html|pdf` renders autoescaped Jinja2 HTML reports and optional WeasyPrint PDFs.
+- **Remediation Tracking:** `PATCH /api/v1/findings/{id}/remediation` updates status (`open`, `accepted`, `fixed`, `false_positive`), sets `resolved_at`, and appends an audit log entry.
 
 ---
 
@@ -82,8 +91,16 @@ graph TD
 | **Hashcat** | Password Audit | ✅ Implemented | No | N/A | Dictionary and ruleset password recovery |
 | **John the Ripper** | Password Audit | ✅ Implemented | No | N/A | Multi-algorithm offline hash auditing |
 | **Hydra** | Authentication | ✅ Implemented | Yes | Required | Network login auditing (SSH, HTTP, FTP, RDP) |
+| **Medusa** | Authentication | ✅ Implemented | Yes | Required | Parallelized network authentication testing |
+| **Ncrack** | Authentication | ✅ Implemented | Yes | Required | High-speed network service login auditing |
+| **Patator** | Authentication | ✅ Implemented | Yes | Required | Modular multi-protocol credential auditing |
+| **Crowbar** | Authentication | ✅ Implemented | Yes | Required | Remote access credential auditing (RDP, SSH keys, VNC, OpenVPN) |
+| **Name-That-Hash** | Identification | ✅ Implemented | No | N/A | Offline hash type classifier with JSON output |
+| **Hash-Identifier** | Identification | ✅ Implemented | No | N/A | Offline interactive hash format classifier |
+| **CeWL** | Wordlist Gen | ✅ Implemented | No | N/A | Custom dictionary generator (`WORDLIST_ARTIFACT_DIR`) |
+| **Crunch** | Wordlist Gen | ✅ Implemented | No | N/A | Pattern and charset wordlist generator (`WORDLIST_ARTIFACT_DIR`) |
 
-**Roadmap:** Medusa, Ncrack, CeWL, Crunch, Pack, Mentalist, Hashid, and Nmap are registered as `Planned` in `app/adapters/registry.py`.
+**Roadmap:** Nmap, Nuclei, Kerbrute, NetExec, BloodHound, Impacket, Nikto, ZAP, Subfinder, httpx, Amass, Pack, and Mentalist (Responder excluded by design).
 
 ---
 
@@ -129,7 +146,18 @@ On first startup, the backend seeds an *Internal Lab Network Scope* (`10.0.0.0/2
 | `HASHCAT_PATH` | `/usr/bin/hashcat` | Hashcat binary path when `MOCK_ENGINE=false` |
 | `JOHN_PATH` | `/usr/sbin/john` | John the Ripper binary path when `MOCK_ENGINE=false` |
 | `HYDRA_PATH` | `/usr/bin/hydra` | Hydra binary path when `MOCK_ENGINE=false` |
+| `MEDUSA_PATH` | `/usr/bin/medusa` | Medusa binary path |
+| `NCRACK_PATH` | `/usr/bin/ncrack` | Ncrack binary path |
+| `PATATOR_PATH` | `/usr/bin/patator` | Patator path reference |
+| `CROWBAR_PATH` | `/usr/bin/crowbar` | Crowbar binary path |
+| `NTH_PATH` | `/usr/bin/nth` | Name-That-Hash binary path |
+| `HASHID_PATH` | `/usr/bin/hash-identifier` | Hash-Identifier binary path |
+| `CEWL_PATH` | `/usr/bin/cewl` | CeWL binary path |
+| `CRUNCH_PATH` | `/usr/bin/crunch` | Crunch binary path |
 | `WORDLIST_PATH` | `/usr/share/wordlists/rockyou.txt` | Default dictionary wordlist path |
+| `WORDLIST_ARTIFACT_DIR` | `/var/lib/aegisaudit/wordlists` | Directory for generated CeWL/Crunch wordlists |
+| `REPORT_OUTPUT_DIR` | `/var/lib/aegisaudit/reports` | Directory for generated assessment report exports |
+| `REPORT_PDF_ENABLED` | `true` | Enables WeasyPrint PDF generation (`503` when unavailable) |
 | `MAX_CONCURRENT_JOBS` | `2` | Maximum concurrent job policy limit |
 | `JOB_TIMEOUT_SECONDS` | `1800` | Maximum job timeout in seconds |
 | `MAX_WORDLIST_SIZE_MB` | `1024` | Wordlist upload size limit in MB |

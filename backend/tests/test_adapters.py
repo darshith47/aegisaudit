@@ -6,11 +6,25 @@ from app.adapters.registry import engine_registry
 
 def test_engine_registry_matrix():
     matrix = engine_registry.get_engine_matrix()
-    assert len(matrix) >= 10
-    hashcat_entry = next(e for e in matrix if e["engine"] == "Hashcat")
-    assert hashcat_entry["status"] == "Implemented"
-    medusa_entry = next(e for e in matrix if e["engine"] == "Medusa")
-    assert medusa_entry["status"] == "Planned"
+    assert len(matrix) >= 11
+    for implemented_name in (
+        "Hashcat",
+        "John",
+        "Hydra",
+        "Medusa",
+        "Ncrack",
+        "Patator",
+        "Crowbar",
+        "Name-That-Hash",
+        "Hashid",
+        "CeWL",
+        "Crunch",
+    ):
+        entry = next(e for e in matrix if e["engine"] == implemented_name)
+        assert entry["status"] == "Implemented"
+
+    nmap_entry = next(e for e in matrix if e["engine"] == "Nmap")
+    assert nmap_entry["status"] == "Planned"
 
 
 def test_hashcat_adapter_mock_mode():

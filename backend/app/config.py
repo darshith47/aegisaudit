@@ -28,13 +28,26 @@ class Settings(BaseSettings):
     HASHCAT_PATH: str = "/usr/bin/hashcat"
     JOHN_PATH: str = "/usr/sbin/john"
     HYDRA_PATH: str = "/usr/bin/hydra"
+    MEDUSA_PATH: str = "/usr/bin/medusa"
+    NCRACK_PATH: str = "/usr/bin/ncrack"
+    PATATOR_PATH: str = "/usr/bin/patator"
+    CROWBAR_PATH: str = "/usr/bin/crowbar"
+    NTH_PATH: str = "/usr/bin/nth"
+    HASHID_PATH: str = "/usr/bin/hash-identifier"
+    CEWL_PATH: str = "/usr/bin/cewl"
+    CRUNCH_PATH: str = "/usr/bin/crunch"
     WORDLIST_PATH: str = "/usr/share/wordlists/rockyou.txt"
+    WORDLIST_ARTIFACT_DIR: str = "/var/lib/aegisaudit/wordlists"
 
     # 5. Resource Constraints & Limits
     MAX_CONCURRENT_JOBS: int = 2
     JOB_TIMEOUT_SECONDS: int = 1800
     MAX_JOB_RUNTIME_SECONDS: Optional[int] = None
     MAX_WORDLIST_SIZE_MB: int = 1024
+
+    # 6. Reporting & Output Settings
+    REPORT_OUTPUT_DIR: str = "/var/lib/aegisaudit/reports"
+    REPORT_PDF_ENABLED: bool = True
 
     # 6. Frontend Integration
     VITE_API_URL: str = "http://localhost:8000"

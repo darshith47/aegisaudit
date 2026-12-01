@@ -1,0 +1,222 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+  <meta charset="UTF-8" />
+  <title>AegisAudit Report - Assessment #{{ assessment.id }}</title>
+  <style>
+    * { box-sizing: border-box; }
+    body {
+      margin: 0;
+      padding: 32px;
+      background-color: #0B1220;
+      color: #00E5FF;
+      font-family: -apple-system, BlinkMacSystemFont, "Segoe UI", Roboto, sans-serif;
+      line-height: 1.5;
+    }
+    .container {
+      max-width: 960px;
+      margin: 0 auto;
+      border: 2px solid #00E5FF;
+      padding: 28px;
+      background-color: #0B1220;
+    }
+    h1, h2, h3 {
+      color: #00E5FF;
+      margin-top: 0;
+    }
+    h2 {
+      border-bottom: 1px solid #00E5FF;
+      padding-bottom: 6px;
+      margin-top: 28px;
+    }
+    p, li, td, th {
+      color: #00E5FF;
+    }
+    .light-card {
+      background-color: #00E5FF;
+      color: #0B1220;
+      padding: 12px 16px;
+      margin: 12px 0;
+    }
+    .light-card p, .light-card strong, .light-card code {
+      color: #0B1220;
+    }
+    table {
+      width: 100%;
+      border-collapse: collapse;
+      margin-top: 12px;
+    }
+    th, td {
+      border: 1px solid #00E5FF;
+      padding: 8px 10px;
+      text-align: left;
+      font-size: 13px;
+    }
+    th {
+      background-color: #00E5FF;
+      color: #0B1220;
+    }
+    .badge {
+      display: inline-block;
+      padding: 2px 8px;
+      font-weight: 700;
+      font-size: 11px;
+      text-transform: uppercase;
+    }
+    .sev-critical { background-color: #FF5252; color: #0B1220; }
+    .sev-high { background-color: #FFB300; color: #0B1220; }
+    .sev-medium { background-color: #00E5FF; color: #0B1220; }
+    .sev-low { background-color: #00C853; color: #0B1220; }
+    .sev-info { background-color: #00E5FF; color: #0B1220; }
+    .finding-block {
+      border: 1px solid #00E5FF;
+      padding: 16px;
+      margin-top: 14px;
+    }
+    code, pre {
+      font-family: ui-monospace, SFMono-Regular, Menlo, Consolas, monospace;
+      font-size: 12px;
+    }
+    pre {
+      border: 1px solid #00E5FF;
+      padding: 10px;
+      white-space: pre-wrap;
+      word-break: break-word;
+    }
+  </style>
+</head>
+<body>
+  <div class="container">
+    <h1>AegisAudit Security Assessment Report</h1>
+    <div class="light-card">
+      <strong>Assessment #{{ assessment.id }}:</strong> {{ assessment.title }} |
+      <strong>Target:</strong> <code>{{ assessment.target }}</code> |
+      <strong>Engine:</strong> {{ assessment.engine.upper() }} |
+      <strong>Generated:</strong> {{ generated_at }}
+    </div>
+
+    <h2>1. Executive Summary</h2>
+    <p>{{ summary_sentences }}</p>
+    <table>
+      <thead>
+        <tr>
+          <th>Critical</th>
+          <th>High</th>
+          <th>Medium</th>
+          <th>Low</th>
+          <th>Info</th>
+          <th>Total</th>
+        </tr>
+      </thead>
+      <tbody>
+        <tr>
+          <td>{{ severity_counts.CRITICAL }}</td>
+          <td>{{ severity_counts.HIGH }}</td>
+          <td>{{ severity_counts.MEDIUM }}</td>
+          <td>{{ severity_counts.LOW }}</td>
+          <td>{{ severity_counts.INFO }}</td>
+          <td>{{ findings | length }}</td>
+        </tr>
+      </tbody>
+    </table>
+
+    <h2>2. Scope Statement</h2>
+    <table>
+      <tbody>
+        <tr>
+          <th>Scope Policy</th>
+          <td>#{{ scope.id }} — {{ scope.name }}</td>
+        </tr>
+        <tr>
+          <th>Authorized Targets / CIDRs</th>
+          <td><code>{{ scope.allowed_targets }}</code></td>
+        </tr>
+        <tr>
+          <th>Authorized Ports</th>
+          <td><code>{{ scope.allowed_ports }}</code></td>
+        </tr>
+        <tr>
+          <th>Authorized Protocols</th>
+          <td><code>{{ scope.allowed_protocols }}</code></td>
+        </tr>
+      </tbody>
+    </table>
+
+    <h2>3. Findings Table</h2>
+    {% if findings %}
+    <table>
+      <thead>
+        <tr>
+          <th>ID</th>
+          <th>Severity</th>
+          <th>Title</th>
+          <th>Target</th>
+          <th>Evidence Hash</th>
+          <th>Remediation Status</th>
+        </tr>
+      </thead>
+      <tbody>
+        {% for item in findings %}
+        <tr>
+          <td>#{{ item.id }}</td>
+          <td><span class="badge sev-{{ item.severity_lower }}">{{ item.severity }}</span></td>
+          <td>{{ item.title }}</td>
+          <td><code>{{ item.target }}</code></td>
+          <td><code>{{ item.short_hash }}</code></td>
+          <td>{{ item.remediation_status }}</td>
+        </tr>
+        {% endfor %}
+      </tbody>
+    </table>
+    {% else %}
+    <p>No findings were recorded for this assessment.</p>
+    {% endif %}
+
+    <h2>4. Per-Finding Detail</h2>
+    {% for item in findings %}
+    <div class="finding-block">
+      <h3>
+        <span class="badge sev-{{ item.severity_lower }}">{{ item.severity }}</span>
+        #{{ item.id }} — {{ item.title }}
+      </h3>
+      <p><strong>Vulnerability Type:</strong> {{ item.vulnerability_type }} | <strong>Target:</strong> <code>{{ item.target }}</code></p>
+      <p><strong>CVSS Vector:</strong> <code>{{ item.cvss_vector or "N/A" }}</code>
+        {% if item.cvss_score is not none %}
+        (Score: {{ item.cvss_score }}, Severity: {{ item.cvss_severity }})
+        {% endif %}
+      </p>
+      <p><strong>Evidence SHA-256:</strong> <code>{{ item.full_hash }}</code></p>
+      <p><strong>Remediation Status:</strong> {{ item.remediation_status }}</p>
+      <p><strong>Remediation Note:</strong> {{ item.remediation_note or item.remediation or "None recorded." }}</p>
+      <pre>{{ item.details }}</pre>
+    </div>
+    {% endfor %}
+
+    <h2>5. Evidence Appendix</h2>
+    {% if findings %}
+    <table>
+      <thead>
+        <tr>
+          <th>Finding ID</th>
+          <th>Evidence ID</th>
+          <th>Full SHA-256 Hash</th>
+          <th>Verification Command</th>
+        </tr>
+      </thead>
+      <tbody>
+        {% for item in findings %}
+        <tr>
+          <td>#{{ item.id }}</td>
+          <td>{{ item.evidence_id if item.evidence_id is not none else "N/A" }}</td>
+          <td><code>{{ item.full_hash }}</code></td>
+          <td><code>python -m app.cli.verify {{ item.id }}</code></td>
+        </tr>
+        {% endfor %}
+      </tbody>
+    </table>
+    {% else %}
+    <p>No evidence records linked to this assessment.</p>
+    {% endif %}
+  </div>
+</body>
+</html>
