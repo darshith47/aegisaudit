@@ -1,6 +1,9 @@
-import { Scope, Assessment, Job, Finding, EngineItem, AuditLog } from '../types';
+import { Scope, Assessment, Job, Finding, EngineItem, AuditLog, User } from '../types';
 
-const API_BASE = '/api/v1';
+const configuredApiUrl = import.meta.env.VITE_API_URL?.trim();
+const API_BASE = configuredApiUrl
+  ? `${configuredApiUrl.replace(/\/+$/, '')}/api/v1`
+  : '/api/v1';
 
 async function fetchJSON<T>(url: string, options: RequestInit = {}): Promise<T> {
   const token = localStorage.getItem('aegis_token');
@@ -14,15 +17,19 @@ async function fetchJSON<T>(url: string, options: RequestInit = {}): Promise<T> 
 
   const res = await fetch(`${API_BASE}${url}`, { ...options, headers });
   if (!res.ok) {
-    const err = await res.json().catch(() => ({ detail: 'API Request Failed' }));
-    throw new Error(err.detail || 'API Request Failed');
+    if (res.status === 401) {
+      localStorage.removeItem('aegis_token');
+      window.dispatchEvent(new Event('aegis:unauthorized'));
+    }
+    const err = await res.json().catch(() => ({ detail: `API Request Failed (${res.status})` }));
+    throw new Error(err.detail || `API Request Failed (${res.status})`);
   }
   return res.json();
 }
 
 export const api = {
   // Auth
-  login: async (username: string, password: string) => {
+  login: async (username: string, password: string): Promise<{ access_token: string; token_type: string; user: User }> => {
     const formData = new URLSearchParams();
     formData.append('username', username);
     formData.append('password', password);
@@ -30,8 +37,17 @@ export const api = {
       method: 'POST',
       body: formData,
     });
-    if (!res.ok) throw new Error('Login failed');
-    return res.json();
+    if (!res.ok) {
+      const err = await res.json().catch(() => ({ detail: 'Invalid username or password' }));
+      throw new Error(err.detail || 'Login failed');
+    }
+    const data = await res.json();
+    localStorage.setItem('aegis_token', data.access_token);
+    return data;
+  },
+  getMe: () => fetchJSON<User>('/auth/me'),
+  logout: () => {
+    localStorage.removeItem('aegis_token');
   },
 
   // Scopes
@@ -50,7 +66,7 @@ export const api = {
 
   // Jobs
   getJobs: () => fetchJSON<Job[]>('/jobs/'),
-  launchJob: (assessment_id: number, parameters: Record<string, any> = {}) =>
+  launchJob: (assessment_id: number, parameters: Record<string, unknown> = {}) =>
     fetchJSON<Job>('/jobs/launch', { method: 'POST', body: JSON.stringify({ assessment_id, parameters }) }),
 
   // Findings

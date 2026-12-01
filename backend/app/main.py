@@ -1,23 +1,38 @@
+import logging
 from collections.abc import AsyncIterator
 from contextlib import asynccontextmanager
 from typing import Any, Dict
 
-from fastapi import FastAPI
+from fastapi import Depends, FastAPI, status
 from fastapi.middleware.cors import CORSMiddleware
+from fastapi.responses import JSONResponse
+from sqlalchemy import text
+from sqlalchemy.exc import SQLAlchemyError
+from sqlalchemy.orm import Session
 
 from app.api import api_router
 from app.config import settings
 from app.core.security import get_password_hash
 from app.db.base import Base
-from app.db.session import SessionLocal, engine
+from app.db.session import SessionLocal, engine, get_db
 from app.models.scope import Scope
 from app.models.user import User, UserRole
+
+logger = logging.getLogger("aegisaudit")
 
 
 @asynccontextmanager
 async def lifespan(app: FastAPI) -> AsyncIterator[None]:
     """Database tables initialization and default demonstration seed setup."""
-    Base.metadata.create_all(bind=engine)
+    try:
+        Base.metadata.create_all(bind=engine)
+    except SQLAlchemyError as exc:
+        logger.error(
+            "Database initialization failed while connecting to '%s': %s",
+            settings.DATABASE_URL.split("@")[-1],
+            exc,
+        )
+        raise
 
     # Seed default demonstration accounts & sample scope
     db = SessionLocal()
@@ -51,6 +66,10 @@ async def lifespan(app: FastAPI) -> AsyncIterator[None]:
             db.add(demo_scope)
 
         db.commit()
+    except SQLAlchemyError as exc:
+        db.rollback()
+        logger.error("Failed to seed initial AegisAudit records: %s", exc)
+        raise
     finally:
         db.close()
 
@@ -78,11 +97,28 @@ app.add_middleware(
 app.include_router(api_router)
 
 
-@app.get("/health", tags=["Health"])
-def health_check() -> Dict[str, Any]:
-    """Health check endpoint."""
+@app.get("/health", tags=["Health"], response_model=None)
+def health_check(db: Session = Depends(get_db)) -> Dict[str, Any] | JSONResponse:
+    """Health check endpoint verifying API and database connectivity."""
+    try:
+        db.execute(text("SELECT 1"))
+    except SQLAlchemyError as exc:
+        logger.error("Health check database probe failed: %s", exc)
+        return JSONResponse(
+            status_code=status.HTTP_503_SERVICE_UNAVAILABLE,
+            content={
+                "status": "degraded",
+                "database": "unreachable",
+                "app": settings.APP_NAME,
+                "version": "0.1.0",
+                "mock_engine": settings.MOCK_ENGINE,
+                "environment": settings.ENVIRONMENT,
+            },
+        )
+
     return {
         "status": "online",
+        "database": "connected",
         "app": settings.APP_NAME,
         "version": "0.1.0",
         "mock_engine": settings.MOCK_ENGINE,

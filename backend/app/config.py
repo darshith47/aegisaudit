@@ -44,6 +44,14 @@ class Settings(BaseSettings):
     @model_validator(mode="after")
     def validate_and_sync(self) -> "Settings":
         """Synchronize aliases and enforce strict production security barriers."""
+        # Normalize generic PostgreSQL URLs to use Psycopg 3 driver
+        if self.DATABASE_URL.startswith("postgres://"):
+            self.DATABASE_URL = self.DATABASE_URL.replace("postgres://", "postgresql+psycopg://", 1)
+        elif self.DATABASE_URL.startswith("postgresql://"):
+            self.DATABASE_URL = self.DATABASE_URL.replace(
+                "postgresql://", "postgresql+psycopg://", 1
+            )
+
         # Synchronize token expiry settings
         if self.JWT_ACCESS_TOKEN_EXPIRE_MINUTES is None:
             self.JWT_ACCESS_TOKEN_EXPIRE_MINUTES = self.ACCESS_TOKEN_EXPIRE_MINUTES

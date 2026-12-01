@@ -1,3 +1,4 @@
+import html
 from datetime import datetime, timezone
 
 from sqlalchemy.orm import Session
@@ -102,6 +103,7 @@ class ExecutiveReportGenerator:
             "border: 1px solid #334155; white-space: pre-wrap; font-family: monospace; }"
         )
 
+        escaped_content = html.escape(md_content)
         html_content = f"""<!DOCTYPE html>
 <html lang="en">
 <head>
@@ -113,7 +115,7 @@ class ExecutiveReportGenerator:
 </head>
 <body>
     <div class="container">
-        <pre>{md_content}</pre>
+        <pre>{escaped_content}</pre>
     </div>
 </body>
 </html>"""

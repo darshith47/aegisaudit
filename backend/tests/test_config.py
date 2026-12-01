@@ -37,3 +37,14 @@ def test_settings_production_accepts_secure_secret():
     s = Settings(ENVIRONMENT="production", JWT_SECRET=secure_key)
     assert s.ENVIRONMENT == "production"
     assert s.JWT_SECRET == secure_key
+
+
+def test_settings_normalizes_postgres_url_to_psycopg():
+    s1 = Settings(DATABASE_URL="postgresql://user:pass@postgres:5432/aegisaudit")
+    assert s1.DATABASE_URL == "postgresql+psycopg://user:pass@postgres:5432/aegisaudit"
+
+    s2 = Settings(DATABASE_URL="postgres://user:pass@postgres:5432/aegisaudit")
+    assert s2.DATABASE_URL == "postgresql+psycopg://user:pass@postgres:5432/aegisaudit"
+
+    s3 = Settings(DATABASE_URL="postgresql+psycopg://user:pass@postgres:5432/aegisaudit")
+    assert s3.DATABASE_URL == "postgresql+psycopg://user:pass@postgres:5432/aegisaudit"

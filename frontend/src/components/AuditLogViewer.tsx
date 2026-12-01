@@ -4,9 +4,12 @@ import { AuditLog } from '../types';
 
 export const AuditLogViewer: React.FC = () => {
   const [logs, setLogs] = useState<AuditLog[]>([]);
+  const [error, setError] = useState<string | null>(null);
 
   useEffect(() => {
-    api.getAuditLogs().then(setLogs).catch(() => {});
+    api.getAuditLogs().then(setLogs).catch((err) => {
+      setError(err instanceof Error ? err.message : 'Unable to load audit logs');
+    });
   }, []);
 
   return (
@@ -15,6 +18,12 @@ export const AuditLogViewer: React.FC = () => {
         <h1 style={{ fontSize: '1.8rem', fontWeight: 700 }}>Immutable Compliance Audit Logs</h1>
         <p style={{ color: '#9ca3af' }}>Audit trail documenting scope checks, job launches, and security actions.</p>
       </div>
+
+      {error && (
+        <div className="glass-card" style={{ marginBottom: '20px', border: '1px solid var(--sev-critical)', color: 'var(--sev-critical)', padding: '12px 16px' }}>
+          {error}
+        </div>
+      )}
 
       <div className="glass-card">
         <table>

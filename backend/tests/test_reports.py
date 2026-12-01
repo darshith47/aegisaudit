@@ -33,3 +33,27 @@ def test_report_generation(client, auth_headers, test_scope):
     html_res = client.get(f"/api/v1/reports/{assessment_id}/html", headers=auth_headers)
     assert html_res.status_code == 200
     assert "<!DOCTYPE html>" in html_res.text
+
+    # Test missing assessment returns 404 (not 500)
+    missing_res = client.get("/api/v1/reports/999999/html", headers=auth_headers)
+    assert missing_res.status_code == 404
+
+
+def test_html_report_escapes_script_tags(client, auth_headers, test_scope):
+    ass_res = client.post(
+        "/api/v1/assessments/",
+        headers=auth_headers,
+        json={
+            "title": "<script>alert('xss')</script>",
+            "target": "10.0.0.20",
+            "engine": "hashcat",
+            "scope_id": test_scope.id,
+        },
+    )
+    assert ass_res.status_code == 201
+    assessment_id = ass_res.json()["id"]
+
+    html_res = client.get(f"/api/v1/reports/{assessment_id}/html", headers=auth_headers)
+    assert html_res.status_code == 200
+    assert "<script>alert('xss')</script>" not in html_res.text
+    assert "&lt;script&gt;" in html_res.text

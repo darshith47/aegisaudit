@@ -6,12 +6,13 @@ services:
     ports:
       - "8000:8000"
     environment:
-      - ENVIRONMENT=development
+      - ENVIRONMENT=${ENVIRONMENT:-development}
       - DATABASE_URL=postgresql+psycopg://aegisaudit:aegisaudit@postgres:5432/aegisaudit
       - REDIS_URL=redis://redis:6379/0
-      - MOCK_ENGINE=true
-      - JWT_SECRET=CHANGE_ME_FOR_LOCAL_DEVELOPMENT_SECRET_KEY_32_CHARS_MIN
-      - LOG_LEVEL=INFO
+      - MOCK_ENGINE=${MOCK_ENGINE:-true}
+      - JWT_SECRET=${JWT_SECRET:-CHANGE_ME_FOR_LOCAL_DEVELOPMENT_SECRET_KEY_32_CHARS_MIN}
+      - CORS_ORIGINS=${CORS_ORIGINS:-http://localhost:3000,http://localhost:5173,http://127.0.0.1:3000}
+      - LOG_LEVEL=${LOG_LEVEL:-INFO}
     depends_on:
       postgres:
         condition: service_healthy
@@ -22,7 +23,7 @@ services:
       interval: 10s
       timeout: 5s
       retries: 5
-      start_period: 10s
+      start_period: 15s
     restart: unless-stopped
 
   frontend:
@@ -34,6 +35,12 @@ services:
     depends_on:
       backend:
         condition: service_healthy
+    healthcheck:
+      test: ["CMD-SHELL", "wget -qO- http://127.0.0.1/ >/dev/null || exit 1"]
+      interval: 10s
+      timeout: 5s
+      retries: 3
+      start_period: 5s
     restart: unless-stopped
 
   postgres:
@@ -47,7 +54,7 @@ services:
     volumes:
       - postgres_data:/var/lib/postgresql/data
     healthcheck:
-      test: ["CMD-SHELL", "pg_isready -U aegisaudit"]
+      test: ["CMD-SHELL", "pg_isready -U aegisaudit -d aegisaudit"]
       interval: 5s
       timeout: 5s
       retries: 5

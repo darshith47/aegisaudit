@@ -13,6 +13,7 @@ export const ScopeConfigurator: React.FC = () => {
   const [testTarget, setTestTarget] = useState('');
   const [testPort, setTestPort] = useState<number>(22);
   const [valResult, setValResult] = useState<{ is_allowed: boolean; reason: string } | null>(null);
+  const [error, setError] = useState<string | null>(null);
 
   useEffect(() => {
     loadScopes();
@@ -22,22 +23,35 @@ export const ScopeConfigurator: React.FC = () => {
     api.getScopes().then((data) => {
       setScopes(data);
       if (data.length > 0) setTestScopeId(data[0].id);
-    }).catch(() => {});
+      setError(null);
+    }).catch((err) => {
+      setError(err instanceof Error ? err.message : 'Failed to load scope policies');
+    });
   };
 
   const handleCreate = async (e: React.FormEvent) => {
     e.preventDefault();
     if (!name || !targets) return;
-    await api.createScope({ name, allowed_targets: targets });
-    setName('');
-    setTargets('');
-    loadScopes();
+    setError(null);
+    try {
+      await api.createScope({ name, allowed_targets: targets });
+      setName('');
+      setTargets('');
+      loadScopes();
+    } catch (err) {
+      setError(err instanceof Error ? err.message : 'Failed to create scope policy');
+    }
   };
 
   const handleValidate = async () => {
     if (!testTarget) return;
-    const res = await api.validateScope(testScopeId, testTarget, testPort);
-    setValResult(res);
+    setError(null);
+    try {
+      const res = await api.validateScope(testScopeId, testTarget, testPort);
+      setValResult(res);
+    } catch (err) {
+      setError(err instanceof Error ? err.message : 'Failed to validate target scope');
+    }
   };
 
   return (
@@ -46,6 +60,12 @@ export const ScopeConfigurator: React.FC = () => {
         <h1 style={{ fontSize: '1.8rem', fontWeight: 700 }}>Authorized Scope Management</h1>
         <p style={{ color: '#9ca3af' }}>Define and enforce strict target boundaries before running security engines.</p>
       </div>
+
+      {error && (
+        <div className="glass-card" style={{ marginBottom: '20px', border: '1px solid var(--sev-critical)', color: 'var(--sev-critical)', padding: '12px 16px' }}>
+          {error}
+        </div>
+      )}
 
       <div style={{ display: 'grid', gridTemplateColumns: '1fr 1fr', gap: '24px', marginBottom: '32px' }}>
         <div className="glass-card">

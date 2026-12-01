@@ -8,17 +8,26 @@ export const ReportGenerator: React.FC = () => {
   const [selectedId, setSelectedId] = useState<number>(1);
   const [format, setFormat] = useState('markdown');
   const [reportContent, setReportContent] = useState('');
+  const [error, setError] = useState<string | null>(null);
 
   useEffect(() => {
     api.getAssessments().then((data) => {
       setAssessments(data);
       if (data.length > 0) setSelectedId(data[0].id);
-    }).catch(() => {});
+    }).catch((err) => {
+      setError(err instanceof Error ? err.message : 'Failed to load assessments');
+    });
   }, []);
 
   const handleGenerate = async () => {
-    const res = await api.generateReport(selectedId, format);
-    setReportContent(res.content);
+    if (assessments.length === 0) return;
+    setError(null);
+    try {
+      const res = await api.generateReport(selectedId, format);
+      setReportContent(res.content);
+    } catch (err) {
+      setError(err instanceof Error ? err.message : 'Failed to generate report');
+    }
   };
 
   return (
@@ -27,6 +36,12 @@ export const ReportGenerator: React.FC = () => {
         <h1 style={{ fontSize: '1.8rem', fontWeight: 700 }}>Executive Security Report Generator</h1>
         <p style={{ color: '#9ca3af' }}>Generate formal compliance & security assessment reports.</p>
       </div>
+
+      {error && (
+        <div className="glass-card" style={{ marginBottom: '20px', border: '1px solid var(--sev-critical)', color: 'var(--sev-critical)', padding: '12px 16px' }}>
+          {error}
+        </div>
+      )}
 
       <div className="glass-card" style={{ marginBottom: '24px' }}>
         <div style={{ display: 'flex', gap: '16px', alignItems: 'flex-end' }}>

@@ -1,3 +1,12 @@
+export interface User {
+  id: number;
+  username: string;
+  email: string;
+  role: 'admin' | 'auditor' | 'viewer';
+  is_active: boolean;
+  created_at: string;
+}
+
 export interface Scope {
   id: number;
   name: string;
@@ -27,7 +36,7 @@ export interface Job {
   engine_name: string;
   status: string;
   progress: number;
-  parameters: Record<string, any>;
+  parameters: Record<string, unknown>;
   output: string;
   mock_mode: boolean;
   created_at: string;
@@ -61,7 +70,7 @@ export interface AuditLog {
   user_id?: number;
   action: string;
   resource: string;
-  details: Record<string, any>;
+  details: Record<string, unknown>;
   ip_address?: string;
   timestamp: string;
 }

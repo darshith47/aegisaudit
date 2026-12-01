@@ -96,7 +96,7 @@ class JobRunnerService:
                 details=mf["details"],
                 remediation=mf["remediation"],
                 evidence_id=evidence.id,
-                is_mock=settings.MOCK_ENGINE,
+                is_mock=settings.MOCK_ENGINE or job.mock_mode,
             )
             db.add(finding)
 

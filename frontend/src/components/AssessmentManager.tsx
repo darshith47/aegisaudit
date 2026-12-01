@@ -10,31 +10,49 @@ export const AssessmentManager: React.FC = () => {
   const [target, setTarget] = useState('');
   const [engine, setEngine] = useState('hashcat');
   const [scopeId, setScopeId] = useState<number>(1);
+  const [error, setError] = useState<string | null>(null);
 
   useEffect(() => {
     loadData();
   }, []);
 
   const loadData = () => {
-    api.getAssessments().then(setAssessments).catch(() => {});
+    api.getAssessments().then((data) => {
+      setAssessments(data);
+      setError(null);
+    }).catch((err) => {
+      setError(err instanceof Error ? err.message : 'Failed to load assessments');
+    });
     api.getScopes().then((data) => {
       setScopes(data);
       if (data.length > 0) setScopeId(data[0].id);
-    }).catch(() => {});
+    }).catch((err) => {
+      setError(err instanceof Error ? err.message : 'Failed to load scopes');
+    });
   };
 
   const handleCreate = async (e: React.FormEvent) => {
     e.preventDefault();
     if (!title || !target) return;
-    await api.createAssessment({ title, target, engine, scope_id: scopeId });
-    setTitle('');
-    setTarget('');
-    loadData();
+    setError(null);
+    try {
+      await api.createAssessment({ title, target, engine, scope_id: scopeId });
+      setTitle('');
+      setTarget('');
+      loadData();
+    } catch (err) {
+      setError(err instanceof Error ? err.message : 'Failed to create assessment');
+    }
   };
 
   const handleLaunchJob = async (assessment_id: number) => {
-    await api.launchJob(assessment_id);
-    loadData();
+    setError(null);
+    try {
+      await api.launchJob(assessment_id);
+      loadData();
+    } catch (err) {
+      setError(err instanceof Error ? err.message : 'Failed to launch job');
+    }
   };
 
   return (
@@ -43,6 +61,12 @@ export const AssessmentManager: React.FC = () => {
         <h1 style={{ fontSize: '1.8rem', fontWeight: 700 }}>Assessment Management</h1>
         <p style={{ color: '#9ca3af' }}>Create and launch credential security assessment tasks.</p>
       </div>
+
+      {error && (
+        <div className="glass-card" style={{ marginBottom: '20px', border: '1px solid var(--sev-critical)', color: 'var(--sev-critical)', padding: '12px 16px' }}>
+          {error}
+        </div>
+      )}
 
       <div className="glass-card" style={{ marginBottom: '32px' }}>
         <h2 style={{ fontSize: '1.1rem', marginBottom: '16px', color: '#06b6d4' }}>New Assessment Task</h2>

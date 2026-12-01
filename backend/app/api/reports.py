@@ -47,5 +47,8 @@ def view_html_report(
     current_user: User = Depends(get_current_user),
 ) -> HTMLResponse:
     """Render executive audit report directly as HTML page."""
+    assessment = db.query(Assessment).filter(Assessment.id == assessment_id).first()
+    if not assessment:
+        raise HTTPException(status_code=404, detail="Assessment not found.")
     html_content = ExecutiveReportGenerator.generate_html_report(db, assessment_id)
     return HTMLResponse(content=html_content)
