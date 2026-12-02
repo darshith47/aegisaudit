@@ -2,6 +2,7 @@ from app.adapters.hashcat_adapter import HashcatAdapter
 from app.adapters.hydra_adapter import HydraAdapter
 from app.adapters.john_adapter import JohnAdapter
 from app.adapters.registry import engine_registry
+from app.config import settings
 
 
 def test_engine_registry_matrix():
@@ -48,7 +49,7 @@ def test_john_adapter_mock_mode():
 def test_hydra_adapter_command_building():
     adapter = HydraAdapter()
     cmd = adapter.build_command("10.0.0.5", {"username": "admin", "service": "ssh", "port": 22})
-    assert "hydra" in cmd
+    assert settings.HYDRA_PATH in cmd
     assert "-l" in cmd
     assert "admin" in cmd
     assert "10.0.0.5" in cmd

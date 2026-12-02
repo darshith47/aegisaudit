@@ -17,5 +17,5 @@ def list_audit_logs(
     db: Session = Depends(get_db),
     current_user: User = Depends(require_role([UserRole.ADMIN, UserRole.AUDITOR])),
 ) -> List[AuditLog]:
-    """View immutable security audit log trail."""
+    """View security audit log trail."""
     return db.query(AuditLog).order_by(AuditLog.timestamp.desc()).limit(100).all()

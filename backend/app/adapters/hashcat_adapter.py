@@ -1,6 +1,7 @@
 from typing import Any, Dict, List, Tuple
 
 from app.adapters.base import BaseEngineAdapter
+from app.config import settings
 
 
 class HashcatAdapter(BaseEngineAdapter):
@@ -10,13 +11,17 @@ class HashcatAdapter(BaseEngineAdapter):
         super().__init__(name="Hashcat", category="Password Audit", requires_network=False)
 
     def build_command(self, target: str, parameters: Dict[str, Any]) -> List[str]:
-        hash_type = str(parameters.get("hash_type", "0"))  # 0 = MD5
-        wordlist = str(parameters.get("wordlist", "/usr/share/wordlists/rockyou.txt"))
+        hash_type = self.reject_option_injection(str(parameters.get("hash_type", "0")), "hash_type")
+        safe_target = self.reject_option_injection(target, "target")
+        wordlist = self.validate_safe_file_path(
+            str(parameters.get("wordlist", settings.WORDLIST_PATH)), "wordlist"
+        )
         rules = parameters.get("rules", None)
 
-        cmd = ["hashcat", "-m", hash_type, "-a", "0", target, wordlist]
+        cmd = [settings.HASHCAT_PATH, "-m", hash_type, "-a", "0", safe_target, wordlist]
         if rules:
-            cmd.extend(["-r", str(rules)])
+            safe_rules = self.validate_safe_file_path(str(rules), "rules")
+            cmd.extend(["-r", safe_rules])
         cmd.append("--quiet")
         return cmd
 

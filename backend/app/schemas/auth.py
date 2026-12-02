@@ -9,7 +9,6 @@ class UserCreate(BaseModel):
     username: str
     email: EmailStr
     password: str
-    role: UserRole = UserRole.AUDITOR
 
 
 class UserLogin(BaseModel):

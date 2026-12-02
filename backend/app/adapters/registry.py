@@ -106,8 +106,8 @@ class EngineRegistry:
                 "engine": "CeWL",
                 "category": "Wordlist Gen",
                 "status": "Implemented",
-                "network": "No",
-                "scope": "N/A",
+                "network": "Yes",
+                "scope": "Required",
             },
             {
                 "engine": "Crunch",

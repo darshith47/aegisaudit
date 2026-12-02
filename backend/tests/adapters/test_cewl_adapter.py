@@ -1,7 +1,6 @@
 from pathlib import Path
 
 from app.adapters.cewl_adapter import CewlAdapter
-from app.core.scope_engine import ScopeEngine
 
 
 def test_cewl_build_command_returns_list(monkeypatch, tmp_path):
@@ -17,14 +16,16 @@ def test_cewl_build_command_returns_list(monkeypatch, tmp_path):
     assert "http://demo.lab" in cmd
 
 
-def test_cewl_skips_scope_validation(monkeypatch, test_scope):
+def test_cewl_enforces_scope_validation(test_scope):
     adapter = CewlAdapter()
-    assert adapter.requires_network is False
+    assert adapter.requires_network is True
 
-    def fail_if_called(*_args, **_kwargs):
-        raise AssertionError("ScopeEngine.validate_target must not be called for offline CeWL")
+    rejected, reason = adapter.validate_scope(
+        test_scope, "8.8.8.8", {"port": 80, "service": "http"}
+    )
+    assert rejected is False
+    assert "OUT-OF-SCOPE" in reason
 
-    monkeypatch.setattr(ScopeEngine, "validate_target", fail_if_called)
     allowed, _ = adapter.validate_scope(test_scope, "http://demo.lab", {})
     assert allowed is True
 

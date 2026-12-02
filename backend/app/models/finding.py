@@ -1,5 +1,5 @@
 import enum
-from datetime import datetime
+from datetime import datetime, timezone
 from typing import TYPE_CHECKING, Optional
 
 from sqlalchemy import DateTime, Enum, Float, ForeignKey, Integer, String, Text
@@ -52,7 +52,9 @@ class Finding(Base):
     )
     remediation_note: Mapped[Optional[str]] = mapped_column(Text, nullable=True, default=None)
     resolved_at: Mapped[Optional[datetime]] = mapped_column(DateTime, nullable=True, default=None)
-    created_at: Mapped[datetime] = mapped_column(DateTime, default=datetime.utcnow)
+    created_at: Mapped[datetime] = mapped_column(
+        DateTime, default=lambda: datetime.now(timezone.utc)
+    )
 
     assessment: Mapped["Assessment"] = relationship("Assessment", back_populates="findings")
     evidence: Mapped[Optional["Evidence"]] = relationship("Evidence", back_populates="findings")

@@ -1,5 +1,6 @@
 import os
 import tempfile
+import uuid
 from typing import Any, Dict, List, Tuple
 
 from app.adapters.base import BaseEngineAdapter
@@ -9,27 +10,36 @@ from app.config import settings
 class MedusaAdapter(BaseEngineAdapter):
     """Medusa Parallelized Network Authentication Assessment Adapter."""
 
+    default_protocol = "ssh"
+
     def __init__(self) -> None:
         super().__init__(name="Medusa", category="Authentication", requires_network=True)
 
     def build_command(self, target: str, parameters: Dict[str, Any]) -> List[str]:
-        service = str(parameters.get("service", "ssh")).lower()
-        user = str(parameters.get("username", "admin"))
-        wordlist = str(parameters.get("wordlist", settings.WORDLIST_PATH))
-        port = parameters.get("port", 22)
-        raw_output_file = parameters.get("output_file")
-        output_file = (
-            os.path.join(tempfile.gettempdir(), os.path.basename(str(raw_output_file)))
-            if raw_output_file
-            else os.path.join(tempfile.gettempdir(), "aegisaudit_medusa.log")
+        resolved_target, port, protocol = self.resolve_network_tuple(target, parameters)
+        if port is None:
+            raise ValueError("Medusa requires an explicit authorized port.")
+
+        service = self.reject_option_injection(protocol or "ssh", "service").lower()
+        user = self.reject_option_injection(str(parameters.get("username", "admin")), "username")
+        safe_target = self.reject_option_injection(resolved_target, "target")
+        wordlist = self.validate_safe_file_path(
+            str(parameters.get("wordlist", settings.WORDLIST_PATH)), "wordlist"
         )
+        raw_output_file = parameters.get("output_file")
+        filename = (
+            os.path.basename(str(raw_output_file))
+            if raw_output_file
+            else f"aegisaudit_medusa_{uuid.uuid4().hex[:8]}.log"
+        )
+        output_file = os.path.join(tempfile.gettempdir(), filename)
 
         # conservative default to avoid alerting targets or dropping connections; expose via settings later.
         concurrency = 4
         return [
             settings.MEDUSA_PATH,
             "-h",
-            target,
+            safe_target,
             "-u",
             user,
             "-P",

@@ -16,7 +16,8 @@ def test_health_endpoint_ok(client):
     data = res.json()
     assert data["status"] == "online"
     assert data["database"] == "connected"
-    assert data["mock_engine"] is True
+    assert "mock_engine" not in data
+    assert "environment" not in data
 
 
 def test_health_endpoint_db_failure_returns_503(client):

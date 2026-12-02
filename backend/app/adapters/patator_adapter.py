@@ -4,20 +4,54 @@ from typing import Any, Dict, List, Tuple
 from app.adapters.base import BaseEngineAdapter
 from app.config import settings
 
+ALLOWED_PATATOR_PROTOCOLS = {
+    "ssh",
+    "ftp",
+    "http",
+    "rdp",
+    "mysql",
+    "mssql",
+    "vnc",
+    "pop3",
+    "imap",
+    "smtp",
+    "telnet",
+    "web-form",
+}
+ALLOWED_PATATOR_MODULES = ALLOWED_PATATOR_PROTOCOLS | {
+    f"{proto}_login" for proto in ALLOWED_PATATOR_PROTOCOLS
+}
+
 
 class PatatorAdapter(BaseEngineAdapter):
     """Patator Multi-Purpose Brute-Forcer Assessment Adapter."""
+
+    default_protocol = "ssh"
 
     def __init__(self) -> None:
         super().__init__(name="Patator", category="Authentication", requires_network=True)
 
     def build_command(self, target: str, parameters: Dict[str, Any]) -> List[str]:
-        service = str(parameters.get("service", "ssh")).lower()
-        module = str(parameters.get("module") or f"{service}_login")
-        user = str(parameters.get("username", "admin"))
-        wordlist = str(parameters.get("wordlist", settings.WORDLIST_PATH))
-        port = parameters.get("port", 22)
-        ignore_rule = str(parameters.get("ignore", "fgrep=Authentication failed"))
+        resolved_target, port, protocol = self.resolve_network_tuple(target, parameters)
+        if port is None:
+            raise ValueError("Patator requires an explicit authorized port.")
+
+        service = self.reject_option_injection(protocol or "ssh", "service").lower()
+        raw_module = str(parameters.get("module") or f"{service}_login").strip().lower()
+        module = self.reject_option_injection(raw_module, "module")
+        if module not in ALLOWED_PATATOR_MODULES:
+            raise ValueError(
+                f"Patator module '{module}' is not in the authorized module allowlist."
+            )
+
+        safe_target = self.reject_option_injection(resolved_target, "target")
+        user = self.reject_option_injection(str(parameters.get("username", "admin")), "username")
+        wordlist = self.validate_safe_file_path(
+            str(parameters.get("wordlist", settings.WORDLIST_PATH)), "wordlist"
+        )
+        ignore_rule = self.reject_option_injection(
+            str(parameters.get("ignore", "fgrep=Authentication failed")), "ignore"
+        )
 
         # conservative default to avoid alerting targets or dropping connections; expose via settings later.
         concurrency = 4
@@ -26,7 +60,7 @@ class PatatorAdapter(BaseEngineAdapter):
             "-m",
             "patator",
             module,
-            f"host={target}",
+            f"host={safe_target}",
             f"port={port}",
             f"user={user}",
             "password=FILE0",

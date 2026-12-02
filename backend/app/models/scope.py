@@ -1,4 +1,4 @@
-from datetime import datetime
+from datetime import datetime, timezone
 from typing import TYPE_CHECKING, List
 
 from sqlalchemy import DateTime, Integer, String, Text
@@ -21,6 +21,8 @@ class Scope(Base):
     )  # Comma-separated IPs, CIDRs, hostnames
     allowed_ports: Mapped[str] = mapped_column(String(255), default="22,80,443,3389,8080")
     allowed_protocols: Mapped[str] = mapped_column(String(255), default="ssh,http,https,rdp,ftp")
-    created_at: Mapped[datetime] = mapped_column(DateTime, default=datetime.utcnow)
+    created_at: Mapped[datetime] = mapped_column(
+        DateTime, default=lambda: datetime.now(timezone.utc)
+    )
 
     assessments: Mapped[List["Assessment"]] = relationship("Assessment", back_populates="scope")

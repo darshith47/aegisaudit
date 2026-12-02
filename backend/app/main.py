@@ -12,7 +12,7 @@ from sqlalchemy.orm import Session
 
 from app.api import api_router
 from app.config import settings
-from app.core.security import get_password_hash
+from app.core.security import get_password_hash, verify_password
 from app.db.base import Base
 from app.db.session import SessionLocal, engine, get_db
 from app.models.scope import Scope
@@ -34,38 +34,45 @@ async def lifespan(app: FastAPI) -> AsyncIterator[None]:
         )
         raise
 
-    # Seed default demonstration accounts & sample scope
+    # Seed default demonstration accounts & sample scope ONLY in development
     db = SessionLocal()
     try:
-        demo_accounts = [
-            ("admin", "admin@aegisaudit.local", "DemoAdmin2026!", UserRole.ADMIN),
-            ("auditor", "auditor@aegisaudit.local", "DemoAuditor2026!", UserRole.AUDITOR),
-            ("viewer", "viewer@aegisaudit.local", "DemoViewer2026!", UserRole.VIEWER),
-        ]
-        for username, email, raw_pwd, role in demo_accounts:
-            existing = db.query(User).filter(User.username == username).first()
-            if not existing:
-                user = User(
-                    username=username,
-                    email=email,
-                    hashed_password=get_password_hash(raw_pwd),
-                    role=role,
-                    is_active=True,
+        if settings.ENVIRONMENT.lower() == "development":
+            demo_accounts = [
+                ("admin", "admin@aegisaudit.local", "DemoAdmin2026!", UserRole.ADMIN),
+                ("auditor", "auditor@aegisaudit.local", "DemoAuditor2026!", UserRole.AUDITOR),
+                ("viewer", "viewer@aegisaudit.local", "DemoViewer2026!", UserRole.VIEWER),
+            ]
+            for username, email, raw_pwd, role in demo_accounts:
+                existing = db.query(User).filter(User.username == username).first()
+                if not existing:
+                    user = User(
+                        username=username,
+                        email=email,
+                        hashed_password=get_password_hash(raw_pwd),
+                        role=role,
+                        is_active=True,
+                    )
+                    db.add(user)
+
+            scope = db.query(Scope).first()
+            if not scope:
+                demo_scope = Scope(
+                    name="Internal Lab Network Scope",
+                    description="Authorized lab targets for credential auditing",
+                    allowed_targets="10.0.0.0/24, 192.168.1.0/24, 127.0.0.1, localhost, demo.lab",
+                    allowed_ports="22,80,443,3389,8080",
+                    allowed_protocols="ssh,http,https,rdp,ftp",
                 )
-                db.add(user)
+                db.add(demo_scope)
 
-        scope = db.query(Scope).first()
-        if not scope:
-            demo_scope = Scope(
-                name="Internal Lab Network Scope",
-                description="Authorized lab targets for credential auditing",
-                allowed_targets="10.0.0.0/24, 192.168.1.0/24, 127.0.0.1, localhost, demo.lab",
-                allowed_ports="22,80,443,3389,8080",
-                allowed_protocols="ssh,http,https,rdp,ftp",
-            )
-            db.add(demo_scope)
-
-        db.commit()
+            db.commit()
+        else:
+            existing_admin = db.query(User).filter(User.username == "admin").first()
+            if existing_admin and verify_password("DemoAdmin2026!", existing_admin.hashed_password):
+                raise RuntimeError(
+                    "FATAL SECURITY BARRIER: Default demo admin password is active outside development."
+                )
     except SQLAlchemyError as exc:
         db.rollback()
         logger.error("Failed to seed initial AegisAudit records: %s", exc)
@@ -111,8 +118,6 @@ def health_check(db: Session = Depends(get_db)) -> Dict[str, Any] | JSONResponse
                 "database": "unreachable",
                 "app": settings.APP_NAME,
                 "version": "0.1.0",
-                "mock_engine": settings.MOCK_ENGINE,
-                "environment": settings.ENVIRONMENT,
             },
         )
 
@@ -121,8 +126,6 @@ def health_check(db: Session = Depends(get_db)) -> Dict[str, Any] | JSONResponse
         "database": "connected",
         "app": settings.APP_NAME,
         "version": "0.1.0",
-        "mock_engine": settings.MOCK_ENGINE,
-        "environment": settings.ENVIRONMENT,
     }
 
 

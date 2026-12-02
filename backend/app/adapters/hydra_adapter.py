@@ -1,25 +1,40 @@
 from typing import Any, Dict, List, Tuple
 
 from app.adapters.base import BaseEngineAdapter
+from app.config import settings
 
 
 class HydraAdapter(BaseEngineAdapter):
     """Hydra Network Authentication Assessment Adapter."""
 
+    default_protocol = "ssh"
+
     def __init__(self) -> None:
         super().__init__(name="Hydra", category="Authentication Audit", requires_network=True)
 
     def build_command(self, target: str, parameters: Dict[str, Any]) -> List[str]:
-        service = str(parameters.get("service", "ssh")).lower()
-        user = str(parameters.get("username", "admin"))
-        wordlist = str(parameters.get("wordlist", "/usr/share/wordlists/passwords.txt"))
-        port = parameters.get("port")
+        resolved_target, port, protocol = self.resolve_network_tuple(target, parameters)
+        if port is None:
+            raise ValueError("Hydra requires an explicit authorized port.")
 
-        cmd = ["hydra", "-l", user, "-P", wordlist]
-        if port:
-            cmd.extend(["-s", str(port)])
-        cmd.extend([target, service])
-        return cmd
+        service = self.reject_option_injection(protocol or "ssh", "service").lower()
+        user = self.reject_option_injection(str(parameters.get("username", "admin")), "username")
+        safe_target = self.reject_option_injection(resolved_target, "target")
+        wordlist = self.validate_safe_file_path(
+            str(parameters.get("wordlist", settings.WORDLIST_PATH)), "wordlist"
+        )
+
+        return [
+            settings.HYDRA_PATH,
+            "-l",
+            user,
+            "-P",
+            wordlist,
+            "-s",
+            str(port),
+            safe_target,
+            service,
+        ]
 
     def parse_output(self, raw_output: str) -> List[Dict[str, Any]]:
         findings = []

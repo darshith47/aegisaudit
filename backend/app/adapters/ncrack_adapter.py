@@ -7,21 +7,34 @@ from app.config import settings
 class NcrackAdapter(BaseEngineAdapter):
     """Ncrack High-Speed Network Authentication Assessment Adapter."""
 
+    default_protocol = "ssh"
+
     def __init__(self) -> None:
         super().__init__(name="Ncrack", category="Authentication", requires_network=True)
 
     def build_command(self, target: str, parameters: Dict[str, Any]) -> List[str]:
-        service = str(parameters.get("service", "ssh")).lower()
-        users = str(parameters.get("users_file") or parameters.get("username", "admin"))
-        wordlist = str(parameters.get("wordlist", settings.WORDLIST_PATH))
-        port = parameters.get("port", 22)
+        resolved_target, port, protocol = self.resolve_network_tuple(target, parameters)
+        if port is None:
+            raise ValueError("Ncrack requires an explicit authorized port.")
+
+        service = self.reject_option_injection(protocol or "ssh", "service").lower()
+        safe_target = self.reject_option_injection(resolved_target, "target")
+        if parameters.get("users_file"):
+            users = self.validate_safe_file_path(str(parameters["users_file"]), "users_file")
+        else:
+            users = self.reject_option_injection(
+                str(parameters.get("username", "admin")), "username"
+            )
+        wordlist = self.validate_safe_file_path(
+            str(parameters.get("wordlist", settings.WORDLIST_PATH)), "wordlist"
+        )
 
         # conservative default to avoid alerting targets or dropping connections; expose via settings later.
         concurrency = 4
         # Ncrack infers protocol module from the URI scheme (e.g. ssh://target:port), not -M
         return [
             settings.NCRACK_PATH,
-            f"{service}://{target}:{port}",
+            f"{service}://{safe_target}:{port}",
             "-U",
             users,
             "-P",

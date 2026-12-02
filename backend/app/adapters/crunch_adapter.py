@@ -1,9 +1,9 @@
+import uuid
 from pathlib import Path
 from typing import Any, Dict, List, Tuple
 
 from app.adapters.base import BaseEngineAdapter
 from app.config import settings
-from app.models.scope import Scope
 
 
 class CrunchAdapter(BaseEngineAdapter):
@@ -12,15 +12,11 @@ class CrunchAdapter(BaseEngineAdapter):
     def __init__(self) -> None:
         super().__init__(name="Crunch", category="Wordlist Gen", requires_network=False)
 
-    def validate_scope(
-        self, scope: Scope, target: str, parameters: Dict[str, Any]
-    ) -> Tuple[bool, str]:
-        """Offline wordlist generation does not touch remote hosts; skip scope checks."""
-        return True, "Offline Crunch wordlist generation skips network target scope validation."
-
     def resolve_output_path(self, parameters: Dict[str, Any]) -> str:
-        raw_name = str(parameters.get("output_filename") or "crunch_wordlist.txt")
-        safe_name = Path(raw_name).name or "crunch_wordlist.txt"
+        raw_name = parameters.get("output_filename")
+        safe_name = (
+            Path(str(raw_name)).name if raw_name else f"crunch_wordlist_{uuid.uuid4().hex[:8]}.txt"
+        )
         return str(Path(settings.WORDLIST_ARTIFACT_DIR) / safe_name)
 
     def build_command(self, target: str, parameters: Dict[str, Any]) -> List[str]:
@@ -29,7 +25,7 @@ class CrunchAdapter(BaseEngineAdapter):
 
         min_len = int(parameters["min"])
         max_len = int(parameters["max"])
-        charset = str(parameters["charset"])
+        charset = self.reject_option_injection(str(parameters["charset"]), "charset")
         if min_len < 1 or max_len < min_len:
             raise ValueError("Crunch requires 1 <= min <= max.")
 

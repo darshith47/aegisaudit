@@ -26,6 +26,13 @@ def launch_job(
     if not assessment:
         raise HTTPException(status_code=404, detail="Assessment not found.")
 
+    active_jobs = db.query(Job).filter(Job.status == JobStatus.RUNNING).count()
+    if active_jobs >= settings.MAX_CONCURRENT_JOBS:
+        raise HTTPException(
+            status_code=status.HTTP_429_TOO_MANY_REQUESTS,
+            detail=f"Concurrent job limit ({settings.MAX_CONCURRENT_JOBS}) reached. Try again later.",
+        )
+
     new_job = Job(
         assessment_id=assessment.id,
         engine_name=assessment.engine,

@@ -15,7 +15,7 @@ export const AuditLogViewer: React.FC = () => {
   return (
     <div style={{ padding: '32px' }}>
       <div style={{ marginBottom: '24px' }}>
-        <h1 style={{ fontSize: '1.8rem', fontWeight: 700 }}>Immutable Compliance Audit Logs</h1>
+        <h1 style={{ fontSize: '1.8rem', fontWeight: 700 }}>Compliance Audit Logs</h1>
         <p style={{ color: '#9ca3af' }}>Audit trail documenting scope checks, job launches, and security actions.</p>
       </div>
 

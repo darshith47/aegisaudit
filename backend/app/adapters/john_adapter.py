@@ -1,6 +1,7 @@
 from typing import Any, Dict, List, Tuple
 
 from app.adapters.base import BaseEngineAdapter
+from app.config import settings
 
 
 class JohnAdapter(BaseEngineAdapter):
@@ -11,12 +12,16 @@ class JohnAdapter(BaseEngineAdapter):
 
     def build_command(self, target: str, parameters: Dict[str, Any]) -> List[str]:
         format_flag = parameters.get("format", None)
-        wordlist = str(parameters.get("wordlist", "/usr/share/wordlists/rockyou.txt"))
+        safe_target = self.reject_option_injection(target, "target")
+        wordlist = self.validate_safe_file_path(
+            str(parameters.get("wordlist", settings.WORDLIST_PATH)), "wordlist"
+        )
 
-        cmd = ["john", f"--wordlist={wordlist}"]
+        cmd = [settings.JOHN_PATH, f"--wordlist={wordlist}"]
         if format_flag:
-            cmd.append(f"--format={format_flag}")
-        cmd.append(target)
+            safe_fmt = self.reject_option_injection(str(format_flag), "format")
+            cmd.append(f"--format={safe_fmt}")
+        cmd.append(safe_target)
         return cmd
 
     def parse_output(self, raw_output: str) -> List[Dict[str, Any]]:

@@ -1,4 +1,5 @@
 import hashlib
+import subprocess
 from datetime import datetime, timezone
 from typing import Optional
 
@@ -48,7 +49,6 @@ class JobRunnerService:
             job.output = f"REJECTED BY CENTRALIZED SCOPE ENGINE: {scope_reason}"
             job.completed_at = datetime.now(timezone.utc)
 
-            # Log audit event
             audit = AuditLog(
                 user_id=user_id,
                 action="JOB_REJECTED_OUT_OF_SCOPE",
@@ -66,16 +66,31 @@ class JobRunnerService:
         assessment.status = AssessmentStatus.IN_PROGRESS
         db.commit()
 
-        # Step 2: Run in Mock Mode (default) or real execution
+        # Step 2: Run in Mock Mode (default) or safe subprocess execution
         if settings.MOCK_ENGINE or job.mock_mode:
             raw_output, mock_findings = adapter.generate_mock_results(
                 target=assessment.target, parameters=job.parameters or {}
             )
         else:
-            # Live execution fallback (safety dry-run)
-            cmd = adapter.build_command(assessment.target, job.parameters or {})
-            raw_output = f"[LIVE EXECUTION COMMAND]: {' '.join(cmd)}\n[INFO] Real execution dry-run completed."
-            mock_findings = adapter.parse_output(raw_output)
+            try:
+                cmd = adapter.build_command(assessment.target, job.parameters or {})
+                proc = subprocess.run(  # noqa: S603
+                    cmd,
+                    shell=False,
+                    capture_output=True,
+                    text=True,
+                    timeout=settings.JOB_TIMEOUT_SECONDS,
+                )
+                raw_output = (proc.stdout or "") + (f"\n{proc.stderr}" if proc.stderr else "")
+                mock_findings = adapter.parse_output(raw_output)
+            except (ValueError, subprocess.TimeoutExpired, OSError) as exc:
+                job.status = JobStatus.FAILED
+                job.output = f"Execution error: {exc}"
+                job.completed_at = datetime.now(timezone.utc)
+                assessment.status = AssessmentStatus.FAILED
+                db.commit()
+                db.refresh(job)
+                return job
 
         # Step 3: Create Evidence entry with SHA256 integrity hash
         sha256_hash = hashlib.sha256(raw_output.encode("utf-8")).hexdigest()

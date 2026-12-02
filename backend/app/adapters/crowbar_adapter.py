@@ -7,14 +7,22 @@ from app.config import settings
 class CrowbarAdapter(BaseEngineAdapter):
     """Crowbar Brute-Force Adapter (RDP, SSH Keys, OpenVPN, VNC)."""
 
+    default_protocol = "rdp"
+
     def __init__(self) -> None:
         super().__init__(name="Crowbar", category="Authentication", requires_network=True)
 
     def build_command(self, target: str, parameters: Dict[str, Any]) -> List[str]:
-        service = str(parameters.get("service", "rdp")).lower()
-        user = str(parameters.get("username", "admin"))
-        wordlist = str(parameters.get("wordlist", settings.WORDLIST_PATH))
-        port = parameters.get("port", 3389)
+        resolved_target, port, protocol = self.resolve_network_tuple(target, parameters)
+        if port is None:
+            raise ValueError("Crowbar requires an explicit authorized port.")
+
+        service = self.reject_option_injection(protocol or "rdp", "service").lower()
+        safe_target = self.reject_option_injection(resolved_target, "target")
+        user = self.reject_option_injection(str(parameters.get("username", "admin")), "username")
+        wordlist = self.validate_safe_file_path(
+            str(parameters.get("wordlist", settings.WORDLIST_PATH)), "wordlist"
+        )
 
         # conservative default to avoid alerting targets or dropping connections; expose via settings later.
         concurrency = 4
@@ -23,7 +31,7 @@ class CrowbarAdapter(BaseEngineAdapter):
             "-b",
             service,
             "-s",
-            target,
+            safe_target,
             "-u",
             user,
             "-C",

@@ -77,8 +77,8 @@ class Settings(BaseSettings):
         else:
             self.JOB_TIMEOUT_SECONDS = self.MAX_JOB_RUNTIME_SECONDS
 
-        # Refuse to start in production if JWT_SECRET is default or contains CHANGE_ME
-        if self.ENVIRONMENT.lower() == "production":
+        # Refuse to start outside local/dev/test if JWT_SECRET is default or insecure
+        if self.ENVIRONMENT.lower() not in {"development", "local", "test"}:
             insecure_markers = [
                 "change_me",
                 "secret_key_32_chars_min",
@@ -91,7 +91,7 @@ class Settings(BaseSettings):
                 or any(marker in secret_lower for marker in insecure_markers)
             ):
                 raise ValueError(
-                    "FATAL SECURITY BARRIER: AegisAudit refuses to start in ENVIRONMENT=production "
+                    f"FATAL SECURITY BARRIER: AegisAudit refuses to start in ENVIRONMENT={self.ENVIRONMENT} "
                     "with default, insecure, or placeholder JWT_SECRET. "
                     "Generate a cryptographically secure key with: "
                     "python -c 'import secrets; print(secrets.token_urlsafe(64))'"

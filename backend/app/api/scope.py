@@ -22,7 +22,7 @@ router = APIRouter(prefix="/scope", tags=["Scope Management"])
 def create_scope(
     scope_in: ScopeCreate,
     db: Session = Depends(get_db),
-    current_user: User = Depends(require_role([UserRole.ADMIN, UserRole.AUDITOR])),
+    current_user: User = Depends(require_role([UserRole.ADMIN])),
 ) -> Scope:
     """Define a new authorized assessment target scope policy."""
     scope = Scope(

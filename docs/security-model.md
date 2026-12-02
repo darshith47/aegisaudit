@@ -35,7 +35,7 @@ Security Engine Adapter
       ↓
 Results & Evidence SHA256 Integrity Hash
       ↓
-Immutable Audit Log
+Audit Log
 ```
 
 ---

@@ -15,18 +15,11 @@ class ScopeEngine:
     def validate_target(
         scope: Scope, target: str, port: Optional[int] = None, protocol: Optional[str] = None
     ) -> Tuple[bool, str]:
-        """Validate if a given target host/IP/hash and optional port/protocol are in-scope."""
+        """Validate if a given target host/IP and optional port/protocol are in-scope."""
         if not target or not target.strip():
             return False, "Target string cannot be empty."
 
         clean_target = target.strip().lower()
-
-        # Handle offline hash targets (Hashcat / John)
-        if ScopeEngine._is_hash_target(clean_target):
-            return (
-                True,
-                "Offline hash target automatically permitted within authorized scope policy.",
-            )
 
         # Extract host if target includes port (e.g. 192.168.1.10:22)
         if ":" in clean_target and not clean_target.startswith("[") and "/" not in clean_target:
@@ -35,6 +28,9 @@ class ScopeEngine:
                 clean_target = parts[0]
                 if port is None:
                     port = int(parts[1])
+
+        if port is not None and not (1 <= port <= 65535):
+            return False, f"Port {port} is outside valid TCP/UDP range (1-65535)."
 
         # Parse allowed target rules from Scope model
         allowed_rules = [r.strip().lower() for r in scope.allowed_targets.split(",") if r.strip()]
@@ -106,20 +102,3 @@ class ScopeEngine:
                 )
 
         return True, f"Target authorized: {match_reason}"
-
-    @staticmethod
-    def _is_hash_target(target: str) -> bool:
-        """Check if target string represents a cryptographic hash or hash file representation."""
-        # Simple heuristic for common hashes (MD5, SHA1, SHA256, bcrypt, NTLM)
-        if target.startswith(("$2a$", "$2b$", "$2y$", "$6$", "$5$")):
-            return True
-        if len(target) in (32, 40, 64) and all(c in "0123456789abcdefABCDEF" for c in target):
-            return True
-        if (
-            target.endswith(".hash")
-            or target.endswith(".txt")
-            or ":" in target
-            and len(target.split(":")[0]) in (32, 40)
-        ):
-            return True
-        return False

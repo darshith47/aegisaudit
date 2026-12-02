@@ -25,7 +25,7 @@ graph TD
     AdapterExec --> DB[(PostgreSQL / SQLite Database)]
     AdapterExec --> Redis[(Redis Queue / Cache)]
     AdapterExec --> Evidence[Evidence & Findings Store]
-    AdapterExec --> AuditLog[Immutable Audit Log]
+    AdapterExec --> AuditLog[Audit Log]
 ```
 
 ---

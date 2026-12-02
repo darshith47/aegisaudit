@@ -1,29 +1,28 @@
+import uuid
 from pathlib import Path
 from typing import Any, Dict, List, Tuple
 
 from app.adapters.base import BaseEngineAdapter
 from app.config import settings
-from app.models.scope import Scope
 
 
 class CewlAdapter(BaseEngineAdapter):
     """CeWL Custom Wordlist Generator Adapter."""
 
-    def __init__(self) -> None:
-        super().__init__(name="CeWL", category="Wordlist Gen", requires_network=False)
+    default_protocol = "http"
 
-    def validate_scope(
-        self, scope: Scope, target: str, parameters: Dict[str, Any]
-    ) -> Tuple[bool, str]:
-        """Configured as offline wordlist generator in Wave 1; skip network scope checks."""
-        return True, "Offline CeWL wordlist generation skips network target scope validation."
+    def __init__(self) -> None:
+        super().__init__(name="CeWL", category="Wordlist Gen", requires_network=True)
 
     def resolve_output_path(self, parameters: Dict[str, Any]) -> str:
-        raw_name = str(parameters.get("output_filename") or "cewl_wordlist.txt")
-        safe_name = Path(raw_name).name or "cewl_wordlist.txt"
+        raw_name = parameters.get("output_filename")
+        safe_name = (
+            Path(str(raw_name)).name if raw_name else f"cewl_wordlist_{uuid.uuid4().hex[:8]}.txt"
+        )
         return str(Path(settings.WORDLIST_ARTIFACT_DIR) / safe_name)
 
     def build_command(self, target: str, parameters: Dict[str, Any]) -> List[str]:
+        safe_target = self.reject_option_injection(target, "target")
         depth = int(parameters.get("depth", 2))
         min_word_length = int(parameters.get("min_length", 5))
         outfile = self.resolve_output_path(parameters)
@@ -36,7 +35,7 @@ class CewlAdapter(BaseEngineAdapter):
             str(min_word_length),
             "-w",
             outfile,
-            target,
+            safe_target,
         ]
 
     def parse_output(self, raw_output: str) -> List[Dict[str, Any]]:
